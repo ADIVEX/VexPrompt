@@ -19,7 +19,12 @@ export const GeminiKeyModal: React.FC<GeminiKeyModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Google Gemini AI Configuration"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+    >
       <div className="w-full max-w-md rounded-2xl border border-slate-700/80 bg-[#0b1020] p-6 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 pb-3">
           <div className="flex items-center gap-2">
@@ -28,6 +33,7 @@ export const GeminiKeyModal: React.FC<GeminiKeyModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close Gemini configuration dialog"
             className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />

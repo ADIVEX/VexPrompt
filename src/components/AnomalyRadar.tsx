@@ -29,8 +29,17 @@ export const AnomalyRadar: React.FC<AnomalyRadarProps> = ({ anomalies, onSelectM
         return (
           <div
             key={a.id}
+            role="button"
+            tabIndex={0}
+            aria-label={`Inspect ${a.metricLabel} anomaly at ${a.label}`}
             onClick={() => onSelectMetric?.(a.metricKey)}
-            className={`cursor-pointer rounded-xl border p-3.5 transition ${
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onSelectMetric?.(a.metricKey);
+              }
+            }}
+            className={`cursor-pointer rounded-xl border p-3.5 transition focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
               isCritical
                 ? 'border-rose-500/35 bg-rose-500/5 hover:border-rose-500/60'
                 : 'border-amber-500/30 bg-amber-500/5 hover:border-amber-500/50'

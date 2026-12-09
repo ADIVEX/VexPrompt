@@ -109,8 +109,9 @@ cp .env.example .env
 npm run dev
 ```
 
-### Build & Lint
+### Build, Test & Lint
 ```bash
+npm test        # Runs Vitest unit & integration suite
 npm run build   # Type-checks (tsc -b) and builds production bundle
 npm run lint    # Runs oxlint across the codebase
 ```

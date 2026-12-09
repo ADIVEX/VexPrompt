@@ -132,7 +132,10 @@ export function App() {
       <NeuralBackground />
 
       {/* Left Sidebar Feature Bar */}
-      <aside className="relative z-20 w-full lg:w-64 lg:shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.07] bg-[#060913]/80 backdrop-blur-xl p-5 flex flex-col justify-between gap-6">
+      <aside
+        aria-label="Primary navigation"
+        className="relative z-20 w-full lg:w-64 lg:shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.07] bg-[#060913]/80 backdrop-blur-xl p-5 flex flex-col justify-between gap-6"
+      >
         <div className="space-y-6">
           {/* Brand */}
           <div className="flex items-center gap-3">
@@ -146,11 +149,13 @@ export function App() {
           </div>
 
           {/* Features Navigation */}
-          <div className="space-y-1.5">
+          <div className="space-y-1.5" role="tablist" aria-label="Intelligence views">
             <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
               Intelligence
             </p>
             <button
+              role="tab"
+              aria-selected={activeTab === 'overview'}
               onClick={() => setActiveTab('overview')}
               className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition cursor-pointer ${
                 activeTab === 'overview'
@@ -158,11 +163,13 @@ export function App() {
                   : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
               }`}
             >
-              <TrendingUp className="h-4 w-4 shrink-0" />
+              <TrendingUp className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Predict &amp; Decide</span>
             </button>
 
             <button
+              role="tab"
+              aria-selected={activeTab === 'patterns'}
               onClick={() => setActiveTab('patterns')}
               className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition cursor-pointer ${
                 activeTab === 'patterns'
@@ -171,7 +178,7 @@ export function App() {
               }`}
             >
               <span className="flex items-center gap-2.5">
-                <GitMerge className="h-4 w-4 shrink-0" />
+                <GitMerge className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>Anomalies &amp; Patterns</span>
               </span>
               <span className="rounded-full bg-white/10 px-1.5 py-0.5 font-mono text-[10px]">
@@ -180,6 +187,8 @@ export function App() {
             </button>
 
             <button
+              role="tab"
+              aria-selected={activeTab === 'copilot'}
               onClick={() => setActiveTab('copilot')}
               className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition cursor-pointer ${
                 activeTab === 'copilot'
@@ -187,7 +196,7 @@ export function App() {
                   : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
               }`}
             >
-              <MessageSquare className="h-4 w-4 shrink-0" />
+              <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Ask AI</span>
             </button>
           </div>
@@ -324,6 +333,7 @@ export function App() {
                   <div className="flex items-center gap-2.5">
                     {report.series.length > 0 && (
                       <select
+                        aria-label="Select metric to forecast"
                         value={activeSeries?.key ?? ''}
                         onChange={(e) => setSelectedMetricKey(e.target.value)}
                         className="rounded-xl border border-white/10 bg-[#0d1326] px-3 py-1.5 text-xs font-medium text-slate-100 focus:border-indigo-500 focus:outline-none cursor-pointer"
@@ -378,6 +388,7 @@ export function App() {
                       <div className="flex items-center gap-3 min-w-[230px]">
                         <input
                           type="range"
+                          aria-label={`What-If simulation adjustment for ${activeSeries.label}`}
                           min={-40}
                           max={40}
                           step={5}
@@ -407,6 +418,7 @@ export function App() {
                         {currentAdjustment !== 0 && (
                           <button
                             onClick={() => setParams(DEFAULT_PARAMS)}
+                            aria-label="Reset What-If simulation"
                             className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
                             title="Reset simulation"
                           >

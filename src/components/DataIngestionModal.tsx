@@ -59,7 +59,12 @@ export const DataIngestionModal: React.FC<DataIngestionModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Multi-Source Data Ingestion Hub"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4"
+    >
       <div className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-700/80 bg-[#0b1020] p-6 shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-800 pb-4">
           <div className="flex items-center gap-2.5">
@@ -73,6 +78,7 @@ export const DataIngestionModal: React.FC<DataIngestionModalProps> = ({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close data ingestion dialog"
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -107,6 +113,7 @@ export const DataIngestionModal: React.FC<DataIngestionModalProps> = ({
                 </div>
                 <button
                   onClick={() => onRemoveSource(s.id)}
+                  aria-label={`Remove ${s.name}`}
                   className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/15 hover:text-rose-400 transition cursor-pointer"
                   title="Remove source"
                 >

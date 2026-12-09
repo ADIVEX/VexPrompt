@@ -11,6 +11,14 @@ import type {
 } from '../types/intelligence';
 import { parseCsvContent, parseJsonContent, parseUnstructuredText } from './dataParser';
 
+interface RawSeriesEntry {
+  key: string;
+  label: string;
+  sourceName: string;
+  values: number[];
+  labels: string[];
+}
+
 function formatMetricLabel(rawKey: string): string {
   return rawKey
     .replace(/_/g, ' ')
@@ -44,7 +52,6 @@ function computeStats(values: number[]) {
   const min = Math.min(...values);
   const max = Math.max(...values);
 
-  // Ordinary Least Squares linear regression
   const xMean = (n - 1) / 2;
   let num = 0;
   let den = 0;
@@ -91,6 +98,7 @@ function pearsonCorrelation(a: number[], b: number[]): number {
   return denom === 0 ? 0 : num / denom;
 }
 
+/** Generates historical trend fit and future damped forecast points with 95% confidence bands. */
 function generateForecast(
   series: MetricSeries,
   horizonSteps: number,
@@ -99,7 +107,6 @@ function generateForecast(
   const n = series.values.length;
   const { slope, intercept } = computeStats(series.values);
 
-  // Compute residual standard error for 95% confidence bands
   let sse = 0;
   for (let i = 0; i < n; i++) {
     const fit = intercept + slope * i;
@@ -107,35 +114,25 @@ function generateForecast(
   }
   const residualStdErr = Math.sqrt(sse / Math.max(1, n - 2));
 
-  // Exponential smoothing anchor for last observed value so forecast connects smoothly
-  const alpha = 0.45;
-  let smoothed = series.values[0] ?? 0;
-  for (let i = 1; i < n; i++) {
-    smoothed = alpha * series.values[i] + (1 - alpha) * smoothed;
-  }
-
-  const points: ForecastPoint[] = [];
-
-  for (let i = 0; i < n; i++) {
+  const points: ForecastPoint[] = series.values.map((val, i) => {
     const fit = intercept + slope * i;
     const band = 1.96 * residualStdErr;
-    points.push({
+    return {
       index: i,
       label: series.labels[i] ?? `T+${i + 1}`,
-      actual: series.values[i],
+      actual: val,
       predicted: Number(fit.toFixed(2)),
       lower95: Number((fit - band).toFixed(2)),
       upper95: Number((fit + band).toFixed(2)),
       isForecast: false,
-    });
-  }
+    };
+  });
 
-  const lastActual = series.values[n - 1] ?? smoothed;
+  const lastActual = series.values[n - 1] ?? 0;
   const adjustmentFactor = 1 + driverAdjustmentPct / 100;
 
   for (let h = 1; h <= horizonSteps; h++) {
     const idx = n - 1 + h;
-    // Blend OLS trend from last actual with damped slope
     const damping = Math.pow(0.94, h - 1);
     const basePred = (lastActual + slope * h * damping) * adjustmentFactor;
     const uncertaintyMultiplier = Math.sqrt(1 + h * 0.35);
@@ -154,71 +151,14 @@ function generateForecast(
   return points;
 }
 
-export function buildIntelligenceReport(
-  sources: RawDataSource[],
-  scenarioTitle: string,
-  params: ScenarioParameters
-): IntelligenceReport {
-  let primaryLabels: string[] = [];
-  const rawSeriesList: { key: string; label: string; sourceName: string; values: number[]; labels: string[] }[] = [];
-
-  // 1. Parse structured CSV & JSON sources
-  for (const src of sources) {
-    if (src.kind === 'csv' || src.kind === 'json') {
-      const parsed = src.kind === 'csv' ? parseCsvContent(src.content) : parseJsonContent(src.content);
-      if (parsed.labels.length > primaryLabels.length) {
-        primaryLabels = parsed.labels;
-      }
-      for (const [col, values] of Object.entries(parsed.numericColumns)) {
-        rawSeriesList.push({
-          key: `${src.id}__${col}`,
-          label: formatMetricLabel(col),
-          sourceName: src.name,
-          values,
-          labels: parsed.labels,
-        });
-      }
-    }
-  }
-
-  if (primaryLabels.length === 0) {
-    primaryLabels = Array.from({ length: 14 }, (_, i) => `Day ${i + 1}`);
-  }
-
-  // 2. Parse unstructured text sources & align to timeline
-  const allEvents: UnstructuredEvent[] = [];
-  for (const src of sources) {
-    if (src.kind === 'text') {
-      const events = parseUnstructuredText(src.content, src.name, primaryLabels);
-      allEvents.push(...events);
-    }
-  }
-
-  // Convert unstructured event severity/density into a synthetic numeric signal so text participates in correlations!
-  if (allEvents.length > 0 && primaryLabels.length > 0) {
-    const incidentSignal = new Array<number>(primaryLabels.length).fill(0);
-    allEvents.forEach((evt) => {
-      const idx = Math.max(0, Math.min(primaryLabels.length - 1, evt.alignedIndex));
-      if (evt.severity === 'critical') incidentSignal[idx] += 3;
-      else if (evt.severity === 'warning') incidentSignal[idx] += 1.5;
-      else if (evt.severity === 'positive') incidentSignal[idx] -= 0.5;
-      else incidentSignal[idx] += 0.25;
-    });
-    rawSeriesList.push({
-      key: 'unstructured__risk_signal',
-      label: 'Log Risk Intensity',
-      sourceName: 'Unstructured Text Fusion',
-      values: incidentSignal.map((v) => Number(Math.max(0, v).toFixed(2))),
-      labels: primaryLabels,
-    });
-  }
-
-  // 3. Build MetricSeries with full statistics
-  const series: MetricSeries[] = rawSeriesList.map((raw) => {
+function alignSeriesToTimeline(rawList: RawSeriesEntry[], primaryLabels: string[]): MetricSeries[] {
+  return rawList.map((raw) => {
     const alignedValues =
       raw.values.length === primaryLabels.length
         ? raw.values
-        : primaryLabels.map((_, i) => raw.values[Math.min(raw.values.length - 1, Math.floor((i / primaryLabels.length) * raw.values.length))] ?? 0);
+        : primaryLabels.map(
+            (_, i) => raw.values[Math.min(raw.values.length - 1, Math.floor((i / primaryLabels.length) * raw.values.length))] ?? 0
+          );
 
     const stats = computeStats(alignedValues);
     const latest = alignedValues[alignedValues.length - 1] ?? 0;
@@ -227,8 +167,6 @@ export function buildIntelligenceReport(
     const first = alignedValues[0] ?? 0;
     const growthPct = first === 0 ? 0 : ((latest - first) / Math.abs(first)) * 100;
     const volatility = stats.mean === 0 ? 0 : (stats.stdDev / Math.abs(stats.mean)) * 100;
-
-    // Health score: penalize extreme volatility & negative anomalies
     const healthScore = Math.max(25, Math.min(99, Math.round(92 - Math.min(45, volatility * 0.7))));
 
     return {
@@ -252,9 +190,11 @@ export function buildIntelligenceReport(
       healthScore,
     };
   });
+}
 
-  // 4. Cross-source Correlations (concurrent and 1-step lead/lag)
+function detectCrossCorrelations(series: MetricSeries[]): CrossCorrelation[] {
   const correlations: CrossCorrelation[] = [];
+
   for (let i = 0; i < series.length; i++) {
     for (let j = i + 1; j < series.length; j++) {
       const a = series[i];
@@ -271,11 +211,6 @@ export function buildIntelligenceReport(
         const direction = bestR >= 0 ? 'positive' : 'negative';
         const lagSteps = useLead ? 1 : 0;
 
-        const insight =
-          lagSteps === 1
-            ? `${a.label} acts as a leading indicator for ${b.label} (+1 step lag, r = ${bestR.toFixed(2)}).`
-            : `${a.label} and ${b.label} move ${direction === 'positive' ? 'together' : 'inversely'} (r = ${bestR.toFixed(2)}).`;
-
         correlations.push({
           id: `corr-${i}-${j}`,
           metricA: a.key,
@@ -286,35 +221,24 @@ export function buildIntelligenceReport(
           lagSteps,
           strength,
           direction,
-          insight,
+          insight:
+            lagSteps === 1
+              ? `${a.label} acts as a leading indicator for ${b.label} (+1 step lag, r = ${bestR.toFixed(2)}).`
+              : `${a.label} and ${b.label} move ${direction === 'positive' ? 'together' : 'inversely'} (r = ${bestR.toFixed(2)}).`,
         });
       }
     }
   }
-  correlations.sort((x, y) => Math.abs(y.r) - Math.abs(x.r));
 
-  // 5. Forecasts with What-If Scenario propagation
-  const forecastsByMetric: Record<string, ForecastPoint[]> = {};
-  for (const s of series) {
-    let effectiveAdj = params.driverAdjustments[s.key] ?? 0;
+  return correlations.sort((x, y) => Math.abs(y.r) - Math.abs(x.r));
+}
 
-    // Propagate indirect effects from other adjusted drivers via correlation weights
-    for (const [driverKey, driverAdj] of Object.entries(params.driverAdjustments)) {
-      if (driverKey === s.key || driverAdj === 0) continue;
-      const corr = correlations.find(
-        (c) => (c.metricA === driverKey && c.metricB === s.key) || (c.metricB === driverKey && c.metricA === s.key)
-      );
-      if (corr) {
-        effectiveAdj += driverAdj * corr.r * 0.65;
-      }
-    }
-
-    forecastsByMetric[s.key] = generateForecast(s, params.horizonSteps, effectiveAdj);
-  }
-
-  // 6. Anomaly Detection (Z-score + Unstructured Event Attribution)
+function detectAnomalies(
+  series: MetricSeries[],
+  events: UnstructuredEvent[],
+  zThresh: number
+): AnomalyItem[] {
   const anomalies: AnomalyItem[] = [];
-  const zThresh = params.anomalyThresholdZ;
 
   for (const s of series) {
     if (s.stdDev === 0) continue;
@@ -322,7 +246,7 @@ export function buildIntelligenceReport(
       const z = (val - s.mean) / s.stdDev;
       if (Math.abs(z) >= zThresh) {
         const deviationPct = s.mean === 0 ? 0 : ((val - s.mean) / Math.abs(s.mean)) * 100;
-        const correlatedEvents = allEvents.filter((evt) => Math.abs(evt.alignedIndex - idx) <= 1);
+        const correlatedEvents = events.filter((evt) => Math.abs(evt.alignedIndex - idx) <= 1);
         const severity: 'critical' | 'warning' = Math.abs(z) >= zThresh + 0.65 ? 'critical' : 'warning';
 
         const eventHint =
@@ -347,36 +271,16 @@ export function buildIntelligenceReport(
       }
     });
   }
-  anomalies.sort((a, b) => Math.abs(b.zScore) - Math.abs(a.zScore));
 
-  // 7. Overall Health & Risk Level
-  const criticalCount = anomalies.filter((a) => a.severity === 'critical').length + allEvents.filter((e) => e.severity === 'critical').length;
-  const avgMetricHealth = series.length > 0 ? series.reduce((sum, s) => sum + s.healthScore, 0) / series.length : 85;
-  const overallHealthScore = Math.max(15, Math.min(99, Math.round(avgMetricHealth - criticalCount * 4.5)));
+  return anomalies.sort((a, b) => Math.abs(b.zScore) - Math.abs(a.zScore));
+}
 
-  const riskLevel: IntelligenceReport['riskLevel'] =
-    overallHealthScore < 50 ? 'CRITICAL' : overallHealthScore < 70 ? 'HIGH' : overallHealthScore < 85 ? 'MODERATE' : 'LOW';
-
-  // 8. Executive Summary & Actionable Recommendations
-  const executiveSummary: string[] = [];
-  if (series.length > 0) {
-    const topMover = [...series].sort((a, b) => Math.abs(b.growthPct) - Math.abs(a.growthPct))[0];
-    executiveSummary.push(
-      `Analyzed ${series.length} metric streams and ${allEvents.length} unstructured signals across ${sources.length} disconnected sources.`
-    );
-    executiveSummary.push(
-      `Primary trajectory: ${topMover.label} shifted ${topMover.growthPct > 0 ? '+' : ''}${topMover.growthPct}% overall (R²=${topMover.rSquared}).`
-    );
-  }
-  if (correlations.length > 0) {
-    executiveSummary.push(`Strongest cross-source link: ${correlations[0].insight}`);
-  }
-  if (anomalies.length > 0) {
-    executiveSummary.push(
-      `Detected ${anomalies.length} statistical anomaly point(s); highest severity at ${anomalies[0].label} on ${anomalies[0].metricLabel} (z=${anomalies[0].zScore}).`
-    );
-  }
-
+function generateRecommendations(
+  series: MetricSeries[],
+  anomalies: AnomalyItem[],
+  correlations: CrossCorrelation[],
+  horizonSteps: number
+): ActionRecommendation[] {
   const recommendations: ActionRecommendation[] = [];
 
   if (anomalies.length > 0) {
@@ -411,7 +315,7 @@ export function buildIntelligenceReport(
       id: 'rec-growth-1',
       priority: 'P2',
       title: `Capitalize on ${positiveGrower.label} Momentum (+${positiveGrower.growthPct}%)`,
-      rationale: `Forecast model projects sustained trajectory (R²=${positiveGrower.rSquared}) over the next ${params.horizonSteps} periods.`,
+      rationale: `Forecast model projects sustained trajectory (R²=${positiveGrower.rSquared}) over the next ${horizonSteps} periods.`,
       expectedImpact: `Projected +${Math.max(4, Math.round(positiveGrower.growthPct * 0.35))}% upside if driver capacity is maintained`,
       confidencePct: Math.max(68, Math.round(positiveGrower.rSquared * 92)),
       category: 'Growth Opportunity',
@@ -430,8 +334,125 @@ export function buildIntelligenceReport(
     });
   }
 
-  const totalRecordsAnalyzed =
-    sources.reduce((sum, s) => sum + s.recordCount, 0) + allEvents.length;
+  return recommendations;
+}
+
+function synthesizeSummary(
+  series: MetricSeries[],
+  events: UnstructuredEvent[],
+  correlations: CrossCorrelation[],
+  anomalies: AnomalyItem[],
+  sourceCount: number
+): string[] {
+  const summary: string[] = [];
+
+  if (series.length > 0) {
+    const topMover = [...series].sort((a, b) => Math.abs(b.growthPct) - Math.abs(a.growthPct))[0];
+    summary.push(
+      `Analyzed ${series.length} metric streams and ${events.length} unstructured signals across ${sourceCount} disconnected sources.`
+    );
+    summary.push(
+      `Primary trajectory: ${topMover.label} shifted ${topMover.growthPct > 0 ? '+' : ''}${topMover.growthPct}% overall (R²=${topMover.rSquared}).`
+    );
+  }
+  if (correlations.length > 0) {
+    summary.push(`Strongest cross-source link: ${correlations[0].insight}`);
+  }
+  if (anomalies.length > 0) {
+    summary.push(
+      `Detected ${anomalies.length} statistical anomaly point(s); highest severity at ${anomalies[0].label} on ${anomalies[0].metricLabel} (z=${anomalies[0].zScore}).`
+    );
+  }
+
+  return summary;
+}
+
+/**
+ * Fuses disconnected CSV, JSON, and unstructured text sources into a unified
+ * predictive intelligence report with forecasts, anomalies, correlations, and actions.
+ */
+export function buildIntelligenceReport(
+  sources: RawDataSource[],
+  scenarioTitle: string,
+  params: ScenarioParameters
+): IntelligenceReport {
+  let primaryLabels: string[] = [];
+  const rawSeriesList: RawSeriesEntry[] = [];
+
+  for (const src of sources) {
+    if (src.kind === 'csv' || src.kind === 'json') {
+      const parsed = src.kind === 'csv' ? parseCsvContent(src.content) : parseJsonContent(src.content);
+      if (parsed.labels.length > primaryLabels.length) {
+        primaryLabels = parsed.labels;
+      }
+      for (const [col, values] of Object.entries(parsed.numericColumns)) {
+        rawSeriesList.push({
+          key: `${src.id}__${col}`,
+          label: formatMetricLabel(col),
+          sourceName: src.name,
+          values,
+          labels: parsed.labels,
+        });
+      }
+    }
+  }
+
+  if (primaryLabels.length === 0) {
+    primaryLabels = Array.from({ length: 14 }, (_, i) => `Day ${i + 1}`);
+  }
+
+  const allEvents: UnstructuredEvent[] = sources
+    .filter((src) => src.kind === 'text')
+    .flatMap((src) => parseUnstructuredText(src.content, src.name, primaryLabels));
+
+  if (allEvents.length > 0 && primaryLabels.length > 0) {
+    const incidentSignal = new Array<number>(primaryLabels.length).fill(0);
+    allEvents.forEach((evt) => {
+      const idx = Math.max(0, Math.min(primaryLabels.length - 1, evt.alignedIndex));
+      if (evt.severity === 'critical') incidentSignal[idx] += 3;
+      else if (evt.severity === 'warning') incidentSignal[idx] += 1.5;
+      else if (evt.severity === 'positive') incidentSignal[idx] -= 0.5;
+      else incidentSignal[idx] += 0.25;
+    });
+    rawSeriesList.push({
+      key: 'unstructured__risk_signal',
+      label: 'Log Risk Intensity',
+      sourceName: 'Unstructured Text Fusion',
+      values: incidentSignal.map((v) => Number(Math.max(0, v).toFixed(2))),
+      labels: primaryLabels,
+    });
+  }
+
+  const series = alignSeriesToTimeline(rawSeriesList, primaryLabels);
+  const correlations = detectCrossCorrelations(series);
+
+  const forecastsByMetric: Record<string, ForecastPoint[]> = {};
+  for (const s of series) {
+    let effectiveAdj = params.driverAdjustments[s.key] ?? 0;
+    for (const [driverKey, driverAdj] of Object.entries(params.driverAdjustments)) {
+      if (driverKey === s.key || driverAdj === 0) continue;
+      const corr = correlations.find(
+        (c) => (c.metricA === driverKey && c.metricB === s.key) || (c.metricB === driverKey && c.metricA === s.key)
+      );
+      if (corr) effectiveAdj += driverAdj * corr.r * 0.65;
+    }
+    forecastsByMetric[s.key] = generateForecast(s, params.horizonSteps, effectiveAdj);
+  }
+
+  const anomalies = detectAnomalies(series, allEvents, params.anomalyThresholdZ);
+
+  const criticalCount =
+    anomalies.filter((a) => a.severity === 'critical').length +
+    allEvents.filter((e) => e.severity === 'critical').length;
+  const avgMetricHealth = series.length > 0 ? series.reduce((sum, s) => sum + s.healthScore, 0) / series.length : 85;
+  const overallHealthScore = Math.max(15, Math.min(99, Math.round(avgMetricHealth - criticalCount * 4.5)));
+
+  const riskLevel: IntelligenceReport['riskLevel'] =
+    overallHealthScore < 50 ? 'CRITICAL' : overallHealthScore < 70 ? 'HIGH' : overallHealthScore < 85 ? 'MODERATE' : 'LOW';
+
+  const executiveSummary = synthesizeSummary(series, allEvents, correlations, anomalies, sources.length);
+  const recommendations = generateRecommendations(series, anomalies, correlations, params.horizonSteps);
+  const totalRecordsAnalyzed = sources.reduce((sum, s) => sum + s.recordCount, 0) + allEvents.length;
 
   return {
     generatedAt: new Date().toISOString(),

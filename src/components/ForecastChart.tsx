@@ -98,6 +98,8 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
   return (
     <div className="relative w-full select-none">
       <svg
+        role="img"
+        aria-label={`Predictive forecast chart for ${series.label}`}
         viewBox={`0 0 ${width} ${height}`}
         className="w-full h-auto overflow-visible"
         onMouseLeave={() => setHoverIdx(null)}

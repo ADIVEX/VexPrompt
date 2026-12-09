@@ -217,6 +217,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
       >
         <input
           type="text"
+          aria-label="Ask a question about your data"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask about patterns, root causes, or predictions..."
@@ -224,6 +225,7 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
         />
         <button
           type="submit"
+          aria-label="Send question"
           disabled={loading || !input.trim()}
           className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-3.5 py-2 text-white hover:bg-indigo-500 disabled:opacity-40 transition cursor-pointer"
         >
