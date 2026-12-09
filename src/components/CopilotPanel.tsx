@@ -89,9 +89,9 @@ export const CopilotPanel: React.FC<CopilotPanelProps> = ({
             <Bot className="h-4 w-4" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-slate-100">Ask Your Data Copilot</h3>
+            <h3 className="text-sm font-semibold text-slate-100">Ask Your Data</h3>
             <p className="text-[11px] text-slate-400">
-              {apiKey ? 'Powered by Gemini 3.5 Flash Lite' : 'Local Statistical Engine (Add Gemini Key for LLM)'}
+              {apiKey ? 'Powered by Gemini 3.5 Flash Lite' : 'Local Statistical Engine (Add Gemini Key for AI)'}
             </p>
           </div>
         </div>

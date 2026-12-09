@@ -6,8 +6,10 @@ import {
   Download,
   FileText,
   GitMerge,
+  KeyRound,
   MessageSquare,
   Plus,
+  RotateCcw,
   Sparkles,
   TrendingDown,
   TrendingUp,
@@ -16,6 +18,7 @@ import { DEMO_SCENARIOS } from './data/demoScenarios';
 import { buildIntelligenceReport } from './engine/intelligenceEngine';
 import { getStoredGeminiKey, saveGeminiKey } from './engine/geminiService';
 import type { RawDataSource, ScenarioParameters } from './types/intelligence';
+import { NeuralBackground } from './components/NeuralBackground';
 import { ForecastChart } from './components/ForecastChart';
 import { CorrelationMatrix } from './components/CorrelationMatrix';
 import { AnomalyRadar } from './components/AnomalyRadar';
@@ -52,6 +55,13 @@ export function App() {
     return report.series.find((s) => s.key === selectedMetricKey) ?? report.series[0];
   }, [report.series, selectedMetricKey]);
 
+  const activeForecast = useMemo(() => {
+    if (!activeSeries) return [];
+    return report.forecastsByMetric[activeSeries.key] ?? [];
+  }, [activeSeries, report.forecastsByMetric]);
+
+  const projectedEnd = activeForecast.length > 0 ? activeForecast[activeForecast.length - 1] : null;
+
   const handleSelectDemo = (id: string) => {
     const found = DEMO_SCENARIOS.find((s) => s.id === id);
     if (!found) return;
@@ -64,6 +74,7 @@ export function App() {
 
   const handleAddSource = (src: RawDataSource) => {
     setActiveScenarioId('custom');
+    setScenarioTitle('Custom Fused Dataset');
     setSources((prev) => [...prev, src]);
   };
 
@@ -117,17 +128,13 @@ export function App() {
           : 'bg-emerald-500/15 text-emerald-300';
 
   return (
-    <div className="relative min-h-screen bg-[#060913] text-slate-100 flex flex-col overflow-hidden">
-      {/* Subtle Animated Ambient Neural Background */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="bg-neural-grid absolute inset-0 opacity-75" />
-        <div className="animate-aurora-slow absolute -top-40 left-1/4 h-[440px] w-[540px] rounded-full bg-indigo-600/18 blur-[130px]" />
-        <div className="animate-aurora-reverse absolute top-1/3 -right-28 h-[380px] w-[460px] rounded-full bg-violet-600/12 blur-[140px]" />
-      </div>
+    <div className="relative min-h-screen bg-[#060913] text-slate-100 flex flex-col lg:flex-row">
+      <NeuralBackground />
 
-      {/* Minimalist Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#060913]/75 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-3.5 sm:px-8">
+      {/* Left Sidebar Feature Bar */}
+      <aside className="relative z-20 w-full lg:w-64 lg:shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.07] bg-[#060913]/80 backdrop-blur-xl p-5 flex flex-col justify-between gap-6">
+        <div className="space-y-6">
+          {/* Brand */}
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-500/20">
               <Brain className="h-5 w-5 text-white" />
@@ -138,49 +145,116 @@ export function App() {
             </div>
           </div>
 
-          {/* Demo Dataset Switcher */}
-          <div className="flex items-center rounded-xl bg-white/[0.04] p-1 border border-white/[0.06]">
-            {DEMO_SCENARIOS.map((sc) => (
-              <button
-                key={sc.id}
-                onClick={() => handleSelectDemo(sc.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
-                  activeScenarioId === sc.id
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {sc.badge}
-              </button>
-            ))}
+          {/* Features Navigation */}
+          <div className="space-y-1.5">
+            <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              Intelligence
+            </p>
+            <button
+              onClick={() => setActiveTab('overview')}
+              className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition cursor-pointer ${
+                activeTab === 'overview'
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
+              }`}
+            >
+              <TrendingUp className="h-4 w-4 shrink-0" />
+              <span>Predict &amp; Decide</span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('patterns')}
+              className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-xs font-medium transition cursor-pointer ${
+                activeTab === 'patterns'
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <GitMerge className="h-4 w-4 shrink-0" />
+                <span>Anomalies &amp; Patterns</span>
+              </span>
+              <span className="rounded-full bg-white/10 px-1.5 py-0.5 font-mono text-[10px]">
+                {report.anomalies.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setActiveTab('copilot')}
+              className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium transition cursor-pointer ${
+                activeTab === 'copilot'
+                  ? 'bg-indigo-600 text-white shadow-sm'
+                  : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
+              }`}
+            >
+              <MessageSquare className="h-4 w-4 shrink-0" />
+              <span>Ask AI</span>
+            </button>
           </div>
 
-          {/* Primary Actions */}
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={() => setIsIngestOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-indigo-500 transition cursor-pointer"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Upload Data
-            </button>
-            <button
-              onClick={handleExportMarkdown}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.07] transition cursor-pointer"
-              title="Download Intelligence Brief"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export
-            </button>
+          {/* Demo Datasets */}
+          <div className="space-y-1.5">
+            <p className="px-2 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              Sample Datasets
+            </p>
+            <div className="grid grid-cols-3 lg:grid-cols-1 gap-1.5">
+              {DEMO_SCENARIOS.map((sc) => (
+                <button
+                  key={sc.id}
+                  onClick={() => handleSelectDemo(sc.id)}
+                  className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium transition cursor-pointer ${
+                    activeScenarioId === sc.id
+                      ? 'bg-white/[0.09] text-white border border-white/10'
+                      : 'text-slate-400 hover:bg-white/[0.04] hover:text-slate-200'
+                  }`}
+                >
+                  <span>{sc.badge}</span>
+                  <span className="hidden lg:inline text-[10px] text-slate-500">
+                    {sc.sources.length} files
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
-      </header>
 
-      {/* Main Container */}
-      <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 space-y-6 px-5 py-7 sm:px-8">
-        {/* Clean 3-Stat Overview */}
+        {/* Bottom Actions */}
+        <div className="grid grid-cols-3 lg:grid-cols-1 gap-2 pt-2 border-t border-white/[0.06]">
+          <button
+            onClick={() => setIsIngestOpen(true)}
+            className="w-full inline-flex items-center justify-center lg:justify-start gap-2 rounded-xl bg-white text-slate-950 px-3 py-2 text-xs font-semibold hover:bg-slate-200 transition cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Upload Data</span>
+          </button>
+
+          <button
+            onClick={handleExportMarkdown}
+            className="w-full inline-flex items-center justify-center lg:justify-start gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs font-medium text-slate-200 hover:bg-white/[0.07] transition cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5" />
+            <span>Export Brief</span>
+          </button>
+
+          <button
+            onClick={() => setIsKeyModalOpen(true)}
+            className={`w-full inline-flex items-center justify-center lg:justify-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition cursor-pointer ${
+              geminiKey
+                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
+                : 'border-white/10 bg-white/[0.03] text-slate-300 hover:bg-white/[0.07]'
+            }`}
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            <span>{geminiKey ? 'Gemini Active' : 'Gemini Key'}</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Workspace */}
+      <main className="relative z-10 flex-1 min-w-0 px-5 py-7 sm:px-8 lg:px-10 max-w-6xl space-y-6">
+        {/* 3 Clean KPI Cards */}
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] backdrop-blur-sm p-5">
             <div className="flex items-center justify-between text-xs text-slate-400">
               <span>System Health</span>
               <Activity className="h-4 w-4 text-indigo-400" />
@@ -196,7 +270,7 @@ export function App() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] backdrop-blur-sm p-5">
             <div className="flex items-center justify-between text-xs text-slate-400">
               <span>Anomalies &amp; Patterns</span>
               <AlertOctagon className="h-4 w-4 text-rose-400" />
@@ -209,7 +283,7 @@ export function App() {
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-5">
+          <div className="rounded-2xl border border-white/[0.07] bg-white/[0.03] backdrop-blur-sm p-5">
             <div className="flex items-center justify-between text-xs text-slate-400">
               <span>Fused Data Sources</span>
               <GitMerge className="h-4 w-4 text-emerald-400" />
@@ -223,51 +297,11 @@ export function App() {
           </div>
         </section>
 
-        {/* Clean Segmented Tabs */}
-        <nav className="flex flex-wrap items-center gap-2 border-b border-white/[0.06] pb-3.5">
-          <button
-            onClick={() => setActiveTab('overview')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition cursor-pointer ${
-              activeTab === 'overview'
-                ? 'bg-white text-slate-950 shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
-            }`}
-          >
-            <TrendingUp className="h-3.5 w-3.5" />
-            Predict &amp; Decide
-          </button>
-
-          <button
-            onClick={() => setActiveTab('patterns')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition cursor-pointer ${
-              activeTab === 'patterns'
-                ? 'bg-white text-slate-950 shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
-            }`}
-          >
-            <GitMerge className="h-3.5 w-3.5" />
-            Anomalies &amp; Patterns ({report.anomalies.length})
-          </button>
-
-          <button
-            onClick={() => setActiveTab('copilot')}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition cursor-pointer ${
-              activeTab === 'copilot'
-                ? 'bg-white text-slate-950 shadow-sm'
-                : 'text-slate-400 hover:text-white hover:bg-white/[0.04]'
-            }`}
-          >
-            <MessageSquare className="h-3.5 w-3.5" />
-            Ask AI
-          </button>
-        </nav>
-
         {/* TAB 1: PREDICT & DECIDE */}
         {activeTab === 'overview' && (
           <div className="space-y-6">
-            {/* Single Crisp AI Insight Callout */}
             {report.executiveSummary.length > 0 && (
-              <div className="flex items-start gap-3 rounded-2xl border border-indigo-500/20 bg-indigo-500/[0.07] px-5 py-4">
+              <div className="flex items-start gap-3 rounded-2xl border border-indigo-500/20 bg-indigo-500/[0.07] backdrop-blur-sm px-5 py-4">
                 <Sparkles className="mt-0.5 h-4 w-4 text-indigo-300 shrink-0" />
                 <div className="text-xs sm:text-sm text-slate-200 leading-relaxed">
                   <span className="font-semibold text-white">{report.scenarioTitle}: </span>
@@ -276,9 +310,9 @@ export function App() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
               {/* Forecast Card */}
-              <section className="lg:col-span-8 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-6 space-y-5">
+              <section className="xl:col-span-8 rounded-2xl border border-white/[0.07] bg-white/[0.03] backdrop-blur-sm p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-semibold text-white">Predictive Forecast</h2>
@@ -325,17 +359,23 @@ export function App() {
                   <>
                     <ForecastChart
                       series={activeSeries}
-                      points={report.forecastsByMetric[activeSeries.key] ?? []}
+                      points={activeForecast}
                       anomalies={report.anomalies}
                     />
 
-                    {/* Minimalist What-If Bar */}
+                    {/* Working What-If Slider with Live Projected Readout & Reset */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-white/[0.06] pt-4">
                       <div className="text-xs text-slate-300">
                         <span className="font-medium text-white">What-If Simulation:</span>{' '}
-                        Adjust {activeSeries.label}
+                        {activeSeries.label}
+                        {projectedEnd && (
+                          <span className="ml-2 font-mono text-violet-300">
+                            (Projected {projectedEnd.label}: {activeSeries.unit === '$' ? `$${projectedEnd.predicted}` : `${projectedEnd.predicted}${activeSeries.unit}`})
+                          </span>
+                        )}
                       </div>
-                      <div className="flex items-center gap-3 min-w-[220px]">
+
+                      <div className="flex items-center gap-3 min-w-[230px]">
                         <input
                           type="range"
                           min={-40}
@@ -354,7 +394,7 @@ export function App() {
                           className="flex-1 accent-indigo-500 cursor-pointer"
                         />
                         <span
-                          className={`w-12 text-right font-mono text-xs font-semibold ${
+                          className={`w-11 text-right font-mono text-xs font-semibold ${
                             currentAdjustment > 0
                               ? 'text-emerald-400'
                               : currentAdjustment < 0
@@ -364,18 +404,33 @@ export function App() {
                         >
                           {currentAdjustment > 0 ? `+${currentAdjustment}%` : `${currentAdjustment}%`}
                         </span>
+                        {currentAdjustment !== 0 && (
+                          <button
+                            onClick={() => setParams(DEFAULT_PARAMS)}
+                            className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
+                            title="Reset simulation"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   </>
                 ) : (
-                  <div className="py-16 text-center text-sm text-slate-400">
-                    Upload a CSV or JSON file to view predictions.
+                  <div className="py-16 text-center text-sm text-slate-400 space-y-3">
+                    <p>No structured metrics loaded.</p>
+                    <button
+                      onClick={() => handleSelectDemo(DEMO_SCENARIOS[0].id)}
+                      className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-500 transition cursor-pointer"
+                    >
+                      Restore Sample Dataset
+                    </button>
                   </div>
                 )}
               </section>
 
-              {/* Clean Recommended Actions */}
-              <section className="lg:col-span-4 rounded-2xl border border-white/[0.07] bg-white/[0.025] p-6 space-y-4">
+              {/* Recommended Actions */}
+              <section className="xl:col-span-4 rounded-2xl border border-white/[0.07] bg-white/[0.03] backdrop-blur-sm p-6 space-y-4">
                 <h2 className="text-base font-semibold text-white">Recommended Actions</h2>
                 <div className="divide-y divide-white/[0.06]">
                   {report.recommendations.map((rec) => (
@@ -409,7 +464,7 @@ export function App() {
         {/* TAB 2: ANOMALIES & PATTERNS */}
         {activeTab === 'patterns' && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <section className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-6 space-y-4">
+            <section className="rounded-2xl border border-white/[0.07] bg-white/[0.03] backdrop-blur-sm p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-semibold text-white">Anomaly &amp; Root-Cause Radar</h2>
                 <span className="text-xs font-mono text-slate-400">Z ≥ {params.anomalyThresholdZ.toFixed(1)}σ</span>
@@ -424,12 +479,12 @@ export function App() {
             </section>
 
             <div className="space-y-6">
-              <section className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-6 space-y-4">
+              <section className="rounded-2xl border border-white/[0.07] bg-white/[0.03] backdrop-blur-sm p-6 space-y-4">
                 <h2 className="text-base font-semibold text-white">Cross-Source Correlations</h2>
                 <CorrelationMatrix correlations={report.correlations} />
               </section>
 
-              <section className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-6 space-y-4">
+              <section className="rounded-2xl border border-white/[0.07] bg-white/[0.03] backdrop-blur-sm p-6 space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <FileText className="h-4 w-4 text-violet-400" />
@@ -467,7 +522,7 @@ export function App() {
 
         {/* TAB 3: ASK AI */}
         {activeTab === 'copilot' && (
-          <div className="max-w-3xl mx-auto">
+          <div className="max-w-3xl">
             <CopilotPanel
               report={report}
               sources={sources}
@@ -487,12 +542,14 @@ export function App() {
         onRemoveSource={handleRemoveSource}
       />
 
-      <GeminiKeyModal
-        isOpen={isKeyModalOpen}
-        currentKey={geminiKey}
-        onSave={handleSaveKey}
-        onClose={() => setIsKeyModalOpen(false)}
-      />
+      {isKeyModalOpen && (
+        <GeminiKeyModal
+          isOpen={isKeyModalOpen}
+          currentKey={geminiKey}
+          onSave={handleSaveKey}
+          onClose={() => setIsKeyModalOpen(false)}
+        />
+      )}
     </div>
   );
 }

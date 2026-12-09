@@ -190,7 +190,7 @@ export async function askDataCopilot(
     .map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
     .join('\n');
 
-  const prompt = `You are SynapseIQ Copilot. Answer the user's question concisely and accurately using ONLY the provided fused data digest. Cite exact metrics, dates, z-scores, and correlations when relevant.
+  const prompt = `You are SynapseIQ Intelligence Assistant. Answer the user's question concisely and accurately using ONLY the provided fused data digest. Cite exact metrics, dates, z-scores, and correlations when relevant.
 
 DATA DIGEST:
 ${context}
