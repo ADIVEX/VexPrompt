@@ -4,6 +4,7 @@
 
 **Multi-Source Data Fusion • Predictive Forecasting • Anomaly & Decision Intelligence**
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-vex--prompt.vercel.app-6366F1?style=for-the-badge&logo=vercel&logoColor=white)](https://vex-prompt.vercel.app/)
 [![Built with Vite](https://img.shields.io/badge/Vite-8.x-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vitejs.dev/)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-7.x-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -12,7 +13,22 @@
 
 *Built for **PromptWars x Rungta University** — Problem Statement: **Make Data Think (Intelligence & Prediction)***
 
+**[Launch Live App → https://vex-prompt.vercel.app/](https://vex-prompt.vercel.app/)**
+
 </div>
+
+---
+
+## Screenshots
+
+### 1. Predict & Decide — Forecasting, What-If Simulation & Recommended Actions
+![SynapseIQ Predict and Decide](docs/screenshots/predict-and-decide.jpg)
+
+### 2. Anomalies & Patterns — Root-Cause Attribution & Cross-Source Correlations
+![SynapseIQ Anomalies and Patterns](docs/screenshots/anomalies-and-patterns.jpg)
+
+### 3. Ask AI — Natural-Language Intelligence & Gemini Deep Brief
+![SynapseIQ Ask AI](docs/screenshots/ask-ai.jpg)
 
 ---
 
@@ -22,7 +38,7 @@ Modern teams drown in disconnected spreadsheets, JSON telemetry dumps, and unstr
 
 ### Why It Stands Out
 - **Zero-Friction & Resilient**: Runs a complete statistical & predictive intelligence engine 100% locally in-browser (OLS regression, damped trend forecasting, Z-score anomaly detection, Pearson lead/lag correlation).
-- **Supercharged with Gemini AI**: Optionally connects to **Google Gemini (`gemini-3.5-flash-lite`)** for deep executive synthesis, causal hypotheses, and natural-language Q&A grounded in your fused metrics.
+- **Supercharged with Gemini AI**: Connects to **Google Gemini (`gemini-3.5-flash-lite`)** for deep executive synthesis, causal hypotheses, and natural-language Q&A grounded in your fused metrics.
 
 ---
 
@@ -30,21 +46,21 @@ Modern teams drown in disconnected spreadsheets, JSON telemetry dumps, and unstr
 
 | Capability | What It Does |
 | :--- | :--- |
-| **Multi-Source Data Fusion** | Ingests disconnected **CSV**, **JSON**, and **unstructured text/log** files via drag-and-drop upload or paste, automatically aligning timestamps, extracting sentiment/severity, and building a unified timeline. |
+| **Multi-Source Data Fusion** | Ingests disconnected **CSV**, **JSON**, and **unstructured text/log** files via upload or paste, automatically aligning timestamps, extracting sentiment/severity, and building a unified timeline. |
 | **Predictive Forecasting** | Projects future trajectories using OLS + damped trend modeling with **95% confidence bands** (`ForecastChart`) and interactive hover inspection. |
 | **Anomaly & Root-Cause Radar** | Flags statistical outliers (`|z| >= threshold`) and automatically pairs them with concurrent unstructured log/event signals for instant root-cause attribution. |
 | **Cross-Source Pattern Discovery** | Computes Pearson correlations and `+1 step` lead/lag relationships across structured metrics and unstructured log intensity. |
-| **What-If Decision Simulator** | Adjust driver perturbations (`-40%` to `+40%`), forecast horizon, and Z-score sensitivity to watch correlated downstream predictions update live. |
+| **What-If Decision Simulator** | Adjust metric perturbations (`-40%` to `+40%`) and watch projected outcomes and correlated downstream metrics update live. |
 | **Actionable Decision Support** | Ranks concrete `P0` / `P1` / `P2` recommendations with quantified impact and confidence scores, plus one-click Markdown executive brief export. |
-| **Ask Your Data Copilot** | Conversational Q&A powered by **Gemini 3.5 Flash Lite** (with automatic local statistical fallback when offline or unconfigured). |
+| **Ask Your Data (AI)** | Conversational Q&A powered by **Gemini 3.5 Flash Lite** (with automatic local statistical fallback when offline or unconfigured). |
 
 ---
 
-## Built-In Demo Scenarios
+## Built-In Sample Datasets
 
-1. **FinOps & Revenue Intelligence** — Fuses Stripe-style revenue/churn CSV + cloud spend JSON + billing incident logs.
-2. **SaaS Reliability & Anomaly Radar** — Fuses API latency/error CSV + cluster resource JSON + deployment postmortem notes.
-3. **Supply Chain & Demand Pulse** — Fuses warehouse fulfillment CSV + freight SLA JSON + logistics disruption alerts.
+1. **Financial (`FinOps & Revenue Intelligence`)** — Fuses Stripe-style revenue/churn CSV + cloud spend JSON + billing incident logs.
+2. **Telemetry (`SaaS Reliability & Anomaly Radar`)** — Fuses API latency/error CSV + cluster resource JSON + deployment postmortem notes.
+3. **Operations (`Supply Chain & Demand Pulse`)** — Fuses warehouse fulfillment CSV + freight SLA JSON + logistics disruption alerts.
 
 ---
 
@@ -59,7 +75,7 @@ src/
 │   ├── DataIngestionModal.tsx  # CSV / JSON / Raw Text upload & paste hub
 │   ├── ForecastChart.tsx       # Interactive SVG chart with 95% CI & anomaly pins
 │   ├── GeminiKeyModal.tsx      # In-app Google AI Studio API key configuration
-│   └── ScenarioSimulator.tsx   # Real-time What-If driver perturbation controls
+│   └── NeuralBackground.tsx    # 60fps HTML5 Canvas neural particle + aurora backdrop
 ├── data/
 │   └── demoScenarios.ts        # 3 curated multi-source scenarios
 ├── engine/
@@ -68,8 +84,8 @@ src/
 │   └── intelligenceEngine.ts   # Forecasting, anomaly detection, correlations & actions
 ├── types/
 │   └── intelligence.ts         # Core TypeScript domain models
-├── App.tsx                     # Main dashboard & state orchestration
-└── index.css                   # Tailwind v4 + GPU-accelerated ambient animations
+├── App.tsx                     # Left-sidebar workspace & state orchestration
+└── index.css                   # Tailwind v4 + ambient aurora styling
 ```
 
 ---
@@ -103,11 +119,9 @@ npm run lint    # Runs oxlint across the codebase
 
 ## Deployment
 
-### Deploy to Vercel
-This repository includes [`vercel.json`](vercel.json) with SPA routing configured.
-1. Import the public GitHub repository into [Vercel](https://vercel.com/).
-2. Framework preset: **Vite** (Build command: `npm run build`, Output directory: `dist`).
-3. *(Optional)* Add `VITE_GEMINI_API_KEY` under **Project Settings → Environment Variables**.
+### Deployed Live on Vercel
+- **Live URL:** [https://vex-prompt.vercel.app/](https://vex-prompt.vercel.app/)
+- Configured via [`vercel.json`](vercel.json) with SPA routing.
 
 ### Deploy to Google Cloud Run
 This repository includes a multi-stage [`Dockerfile`](Dockerfile) and [`nginx.conf`](nginx.conf) configured to listen on port `8080`.
