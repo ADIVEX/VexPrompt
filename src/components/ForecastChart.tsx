@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import type { AnomalyItem, ForecastPoint, MetricSeries } from '../types/intelligence';
 
 interface ForecastChartProps {
@@ -24,25 +24,22 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
 
   const width = 760;
-  const height = 290;
-  const pad = { top: 24, right: 24, bottom: 38, left: 60 };
+  const height = 280;
+  const pad = { top: 24, right: 20, bottom: 34, left: 56 };
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
-  const { minY, maxY, yTicks } = useMemo(() => {
-    const allVals: number[] = [];
-    points.forEach((p) => {
-      if (p.actual !== undefined) allVals.push(p.actual);
-      allVals.push(p.predicted, p.lower95, p.upper95);
-    });
-    const rawMin = allVals.length ? Math.min(...allVals) : 0;
-    const rawMax = allVals.length ? Math.max(...allVals) : 100;
-    const span = Math.max(1e-3, rawMax - rawMin);
-    const lo = rawMin - span * 0.12;
-    const hi = rawMax + span * 0.12;
-    const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => lo + (hi - lo) * t);
-    return { minY: lo, maxY: hi, yTicks: ticks };
-  }, [points]);
+  const allVals: number[] = [];
+  points.forEach((p) => {
+    if (p.actual !== undefined) allVals.push(p.actual);
+    allVals.push(p.predicted, p.lower95, p.upper95);
+  });
+  const rawMin = allVals.length ? Math.min(...allVals) : 0;
+  const rawMax = allVals.length ? Math.max(...allVals) : 100;
+  const span = Math.max(1e-3, rawMax - rawMin);
+  const minY = rawMin - span * 0.12;
+  const maxY = rawMax + span * 0.12;
+  const yTicks = [0, 0.33, 0.66, 1].map((t) => minY + (maxY - minY) * t);
 
   const xFor = (i: number) => {
     if (points.length <= 1) return pad.left + plotW / 2;
@@ -60,6 +57,11 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
   const actualPath = actualPoints
     .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${xFor(p.index).toFixed(1)} ${yFor(p.actual!).toFixed(1)}`)
     .join(' ');
+
+  const actualAreaPath =
+    actualPoints.length > 1
+      ? `${actualPath} L ${xFor(actualPoints[actualPoints.length - 1].index).toFixed(1)} ${(pad.top + plotH).toFixed(1)} L ${xFor(actualPoints[0].index).toFixed(1)} ${(pad.top + plotH).toFixed(1)} Z`
+      : '';
 
   const forecastPoints = points.slice(forecastStartIdx);
   const forecastPath = forecastPoints
@@ -87,13 +89,8 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
     return `${upper} ${lower} Z`;
   })();
 
-  const anomalyMap = useMemo(() => {
-    const map = new Map<number, AnomalyItem>();
-    anomalies
-      .filter((a) => a.metricKey === series.key)
-      .forEach((a) => map.set(a.index, a));
-    return map;
-  }, [anomalies, series.key]);
+  const anomalyMap = new Map<number, AnomalyItem>();
+  anomalies.filter((a) => a.metricKey === series.key).forEach((a) => anomalyMap.set(a.index, a));
 
   const activePoint = hoverIdx !== null ? points[hoverIdx] : null;
   const activeAnomaly = hoverIdx !== null ? anomalyMap.get(hoverIdx) : undefined;
@@ -106,9 +103,13 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
         onMouseLeave={() => setHoverIdx(null)}
       >
         <defs>
+          <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.0" />
+          </linearGradient>
           <linearGradient id="ciGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#818cf8" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#818cf8" stopOpacity="0.04" />
+            <stop offset="0%" stopColor="#a78bfa" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#a78bfa" stopOpacity="0.02" />
           </linearGradient>
           <linearGradient id="actualGrad" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#38bdf8" />
@@ -116,7 +117,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
           </linearGradient>
         </defs>
 
-        {/* Grid lines */}
+        {/* Subtle horizontal grid */}
         {yTicks.map((tick, i) => {
           const y = yFor(tick);
           return (
@@ -126,14 +127,13 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
                 x2={width - pad.right}
                 y1={y}
                 y2={y}
-                stroke="rgba(148, 163, 184, 0.12)"
-                strokeDasharray="3 3"
+                stroke="rgba(255, 255, 255, 0.06)"
               />
               <text
-                x={pad.left - 8}
+                x={pad.left - 10}
                 y={y + 4}
                 textAnchor="end"
-                className="fill-slate-400 text-[10px] font-mono"
+                className="fill-slate-500 text-[11px] font-mono"
               >
                 {formatVal(tick, series.unit)}
               </text>
@@ -141,7 +141,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
           );
         })}
 
-        {/* Forecast Horizon Divider */}
+        {/* Forecast Divider */}
         {actualPoints.length > 0 && forecastPoints.length > 1 && (
           <g>
             <line
@@ -149,23 +149,24 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
               x2={xFor(forecastStartIdx)}
               y1={pad.top}
               y2={height - pad.bottom}
-              stroke="rgba(167, 139, 250, 0.35)"
+              stroke="rgba(167, 139, 250, 0.3)"
               strokeDasharray="4 4"
             />
             <text
-              x={xFor(forecastStartIdx) + 6}
+              x={xFor(forecastStartIdx) + 8}
               y={pad.top + 12}
-              className="fill-violet-300 text-[10px] font-medium"
+              className="fill-violet-300/80 text-[10px] font-medium"
             >
-              Forecast Horizon →
+              Forecast →
             </text>
           </g>
         )}
 
-        {/* 95% Confidence Band */}
+        {/* Area fills */}
+        {actualAreaPath && <path d={actualAreaPath} fill="url(#areaFill)" />}
         {ciAreaPath && <path d={ciAreaPath} fill="url(#ciGrad)" />}
 
-        {/* Historical Actual Line */}
+        {/* Lines */}
         {actualPath && (
           <path
             d={actualPath}
@@ -176,20 +177,18 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
             strokeLinejoin="round"
           />
         )}
-
-        {/* Predicted Trajectory */}
         {forecastPath && (
           <path
             d={forecastPath}
             fill="none"
             stroke="#c084fc"
-            strokeWidth={2.5}
-            strokeDasharray="6 4"
+            strokeWidth={2.2}
+            strokeDasharray="5 4"
             strokeLinecap="round"
           />
         )}
 
-        {/* Data Points & Anomaly Markers */}
+        {/* Points */}
         {points.map((p) => {
           const cx = xFor(p.index);
           const cy = yFor(p.actual !== undefined ? p.actual : p.predicted);
@@ -202,8 +201,8 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
                 <circle
                   cx={cx}
                   cy={cy}
-                  r={isHovered ? 10 : 8}
-                  fill={anom.severity === 'critical' ? 'rgba(244, 63, 94, 0.25)' : 'rgba(245, 158, 11, 0.25)'}
+                  r={isHovered ? 9 : 7}
+                  fill={anom.severity === 'critical' ? 'rgba(244, 63, 94, 0.22)' : 'rgba(245, 158, 11, 0.22)'}
                   stroke={anom.severity === 'critical' ? '#fb7185' : '#fbbf24'}
                   strokeWidth={1.5}
                 />
@@ -211,7 +210,7 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
               <circle
                 cx={cx}
                 cy={cy}
-                r={isHovered ? 5 : anom ? 4 : p.isForecast ? 3 : 3.2}
+                r={isHovered ? 4.5 : anom ? 3.8 : 2.8}
                 fill={
                   anom
                     ? anom.severity === 'critical'
@@ -224,7 +223,6 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
                 stroke="#060913"
                 strokeWidth={1.5}
               />
-              {/* Invisible wide hover target */}
               <rect
                 x={cx - plotW / Math.max(1, points.length * 2)}
                 y={pad.top}
@@ -238,40 +236,39 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
           );
         })}
 
-        {/* X-Axis Labels (sampled cleanly) */}
+        {/* X Labels */}
         {points.map((p, idx) => {
-          const step = Math.max(1, Math.ceil(points.length / 8));
+          const step = Math.max(1, Math.ceil(points.length / 7));
           if (idx % step !== 0 && idx !== points.length - 1) return null;
           return (
             <text
               key={p.index}
               x={xFor(p.index)}
-              y={height - 12}
+              y={height - 10}
               textAnchor="middle"
-              className={`text-[10px] font-mono ${p.isForecast ? 'fill-violet-300' : 'fill-slate-400'}`}
+              className={`text-[10px] font-mono ${p.isForecast ? 'fill-violet-300/80' : 'fill-slate-500'}`}
             >
               {p.label}
             </text>
           );
         })}
 
-        {/* Hover Crosshair */}
         {activePoint && (
           <line
             x1={xFor(activePoint.index)}
             x2={xFor(activePoint.index)}
             y1={pad.top}
             y2={height - pad.bottom}
-            stroke="rgba(226, 232, 240, 0.35)"
+            stroke="rgba(255, 255, 255, 0.2)"
             strokeWidth={1}
           />
         )}
       </svg>
 
-      {/* Floating Tooltip */}
-      {activePoint && (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-700/70 bg-slate-900/90 px-3.5 py-2 text-xs text-slate-200">
-          <div className="flex items-center gap-3">
+      {/* Clean Legend + Hover Readout */}
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+        {activePoint ? (
+          <div className="flex flex-wrap items-center gap-3 text-slate-200">
             <span className="font-mono font-semibold text-indigo-300">{activePoint.label}</span>
             {activePoint.actual !== undefined && (
               <span>
@@ -279,26 +276,32 @@ export const ForecastChart: React.FC<ForecastChartProps> = ({ series, points, an
               </span>
             )}
             <span>
-              {activePoint.isForecast ? 'Forecast:' : 'Trend Fit:'}{' '}
+              {activePoint.isForecast ? 'Forecast:' : 'Trend:'}{' '}
               <strong className="text-violet-300">{formatVal(activePoint.predicted, series.unit)}</strong>
             </span>
             <span className="text-slate-400">
-              95% CI: [{formatVal(activePoint.lower95, series.unit)} – {formatVal(activePoint.upper95, series.unit)}]
+              95% CI: {formatVal(activePoint.lower95, series.unit)} – {formatVal(activePoint.upper95, series.unit)}
+            </span>
+            {activeAnomaly && (
+              <span className="rounded-full bg-rose-500/20 px-2 py-0.5 text-[11px] font-medium text-rose-300">
+                Anomaly (z={activeAnomaly.zScore})
+              </span>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center gap-4 text-[11px]">
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-sky-400" /> Historical
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-violet-400" /> Forecast &amp; 95% CI
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-rose-400" /> Anomaly
             </span>
           </div>
-          {activeAnomaly && (
-            <span
-              className={`rounded-full px-2 py-0.5 font-medium ${
-                activeAnomaly.severity === 'critical'
-                  ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                  : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-              }`}
-            >
-              Anomaly z={activeAnomaly.zScore}
-            </span>
-          )}
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };
